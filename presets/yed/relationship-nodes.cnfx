@@ -14,7 +14,7 @@
     </mapping>
     <mapping>
       <source name="entity_type" origin="customProperty" type="string"/>
-      <target name="labelBackgroundColor" type="color">
+      <target name="fillColor" type="color">
         <hints/>
       </target>
       <conversion type="discrete">
@@ -33,6 +33,39 @@
         <discrete>
           <value>commit</value>
           <result>#e5e7eb</result>
+        </discrete>
+      </conversion>
+    </mapping>
+  </style>
+  <style name="Thesis - Timeline Nodes" scope="node" selectionOnly="false">
+    <mapping>
+      <source name="label" origin="customProperty" type="string"/>
+      <target name="labelText" type="string">
+        <hints>
+          <hint type="boolean">true</hint>
+          <hint type="int">0</hint>
+          <hint type="string">replace</hint>
+        </hints>
+      </target>
+      <conversion type="asIs"/>
+    </mapping>
+    <mapping>
+      <source name="timeline_category" origin="customProperty" type="string"/>
+      <target name="fillColor" type="color">
+        <hints/>
+      </target>
+      <conversion type="discrete">
+        <discrete>
+          <value>inactive_week</value>
+          <result>#f7dead</result>
+        </discrete>
+        <discrete>
+          <value>project</value>
+          <result>#bbd7f0</result>
+        </discrete>
+        <discrete>
+          <value>active_week</value>
+          <result>#c5e8d5</result>
         </discrete>
       </conversion>
     </mapping>

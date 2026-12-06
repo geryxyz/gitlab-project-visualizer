@@ -120,11 +120,14 @@ def build_real_timeline_graph(
     
     project_node = f"project:{project.id}"
 
+
     graph.add_node(
         project_node,
         label=f"Project: {project.name}",
         entity_type="project",
+        timeline_category="project",
     )
+
 
     previous_week_node = None
 
@@ -143,7 +146,11 @@ def build_real_timeline_graph(
         week_node = (
             f"week:{project.id}:{week_number}"
         )
-
+        category = (
+            "inactive_week"
+            if count == 0
+            else "active_week"
+        )
         graph.add_node(
             week_node,
             label=(
@@ -157,6 +164,7 @@ def build_real_timeline_graph(
             week_start=week_start.isoformat(),
             week_end=week_end.isoformat(),
             commit_count=count,
+            timeline_category=category,
         )
 
         if previous_week_node is None:

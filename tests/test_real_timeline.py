@@ -84,6 +84,23 @@ def test_real_timeline_includes_inactive_weeks():
         "week:100:2", "week:100:3"
     )
 
+    assert graph.nodes["project:100"][
+        "timeline_category"
+    ] == "project"
+
+    assert graph.nodes["week:100:1"][
+        "timeline_category"
+    ] == "active_week"
+
+    assert graph.nodes["week:100:2"][
+        "timeline_category"
+    ] == "inactive_week"
+
+    assert graph.nodes["week:100:3"][
+        "timeline_category"
+    ] == "active_week"
+
+
 
 def test_real_timeline_excludes_older_commits():
     project = make_project()

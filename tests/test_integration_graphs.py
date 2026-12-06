@@ -194,3 +194,15 @@ def test_timeline_graphml_integration(
     assert restored.has_edge(
         "week:100:2", "week:100:3"
     )
+
+    assert restored.nodes["project:100"][
+        "timeline_category"
+    ] == "project"
+
+    assert restored.nodes["week:100:2"][
+        "timeline_category"
+    ] == "inactive_week"
+
+    assert restored.nodes["week:100:3"][
+        "timeline_category"
+    ] == "active_week"
