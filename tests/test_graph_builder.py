@@ -321,6 +321,22 @@ def test_real_graph_groups_same_git_author():
         "identity_status"
     ] == "unverified"
 
+    assert graph.nodes["project:100"]["entity_type"] == "project"
+
+    assert graph.nodes["member:42"]["entity_type"] == (
+        "gitlab_member"
+    )
+
+    assert graph.nodes["commit:abc123"]["entity_type"] == (
+        "commit"
+    )
+
+    assert graph.nodes[author_node]["entity_type"] == (
+        "git_author"
+    )
+
+    for _, attributes in graph.nodes(data=True):
+        assert isinstance(attributes.get("label"), str)
 
 def test_same_name_different_emails_are_separate():
     project = Project(

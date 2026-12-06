@@ -102,6 +102,8 @@ def build_real_project_graph(
         f"Project\n{compact_label(project.name)}"
     )
 
+    graph.nodes[project_node]["entity_type"] = "project"
+
     # Add GitLab accounts with project membership.
     for member in members:
         member_node = f"member:{member.id}"
@@ -131,6 +133,8 @@ def build_real_project_graph(
             f"Commit {commit.short_id}\n"
             f"{compact_label(commit.title)}"
         )
+
+        graph.nodes[commit_node]["entity_type"] = "commit"
 
         name = commit.author_name.strip()
         email = commit.author_email.strip().casefold()
