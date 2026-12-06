@@ -1,11 +1,12 @@
-import os
-
-import requests 
-from .gitlab_client import GitLabClient, GitLabConfig
-
 import argparse
+import os
+from datetime import date
 from pathlib import Path
 
+import requests
+
+from .yed_export import export_yed_graphml
+from .gitlab_client import GitLabClient, GitLabConfig
 from .graph_builder import (
     build_project_graph,
     build_timeline_graph,
@@ -14,7 +15,6 @@ from .graph_builder import (
 )
 from .sample_data import create_sample_data
 from .analysis import build_real_timeline_graph
-from datetime import date
 
 def run_demo_graph(args: argparse.Namespace) -> None:
     (
@@ -230,7 +230,10 @@ def run_real_graph(args: argparse.Namespace) -> None:
         commits=selected_commits,
     )
 
-    export_graphml(graph, args.output)
+    if args.yed_style:
+        export_yed_graphml(graph, args.output)
+    else:
+        export_graphml(graph, args.output)
 
     print("Real GitLab graph generated successfully!")
     print(f"Project ID: {project.id}")
@@ -268,7 +271,10 @@ def run_real_timeline(args: argparse.Namespace) -> None:
             course_end=args.end_date,
         )
 
-        export_graphml(graph, args.output)
+        if args.yed_style:
+            export_yed_graphml(graph, args.output)
+        else:
+            export_graphml(graph, args.output)
 
     except (
         RuntimeError,
@@ -305,9 +311,7 @@ def run_real_timeline(args: argparse.Namespace) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="gitlab-visualizer",
-        description=(
-            "Visualize GitLab student project activity."
-        ),
+        description="Visualize GitLab student project activity.",
     )
 
     parser.add_argument(
@@ -316,100 +320,83 @@ def build_parser() -> argparse.ArgumentParser:
         version="gitlab-project-visualizer 0.1.0",
     )
 
-    subparsers = parser.add_subparsers(
-        dest="command",
-        required=True,
-    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
 
+    # Demo: relationship graph
     graph_parser = subparsers.add_parser(
         "demo-graph",
         help="Generate a sample relationship graph.",
     )
-
     graph_parser.add_argument(
         "--output",
         type=Path,
         default=Path("demo.graphml"),
         help="Output GraphML file.",
     )
+    graph_parser.set_defaults(func=run_demo_graph)
 
-    graph_parser.set_defaults(
-        func=run_demo_graph,
-    )
-
+    # Demo: weekly timeline
     timeline_parser = subparsers.add_parser(
         "demo-timeline",
         help="Generate a sample timeline graph.",
     )
-
     timeline_parser.add_argument(
         "--output",
         type=Path,
         default=Path("timeline.graphml"),
         help="Output GraphML file.",
     )
+    timeline_parser.set_defaults(func=run_demo_timeline)
 
-    timeline_parser.set_defaults(
-        func=run_demo_timeline,
-    )
-
+    # REST: current user
     whoami_parser = subparsers.add_parser(
         "whoami",
         help="Test GitLab API authentication.",
     )
+    whoami_parser.set_defaults(func=run_whoami)
 
-    whoami_parser.set_defaults(
-        func=run_whoami,
-    )
+    # REST: list projects
     projects_parser = subparsers.add_parser(
         "projects",
         help="List GitLab projects.",
     )
+    projects_parser.set_defaults(func=run_projects)
 
-    projects_parser.set_defaults(
-        func=run_projects,
-    )
+    # REST: project members and commits
     inspect_parser = subparsers.add_parser(
         "inspect-project",
         help="Retrieve GitLab project members and commits.",
     )
-
     inspect_parser.add_argument(
         "project_id",
         type=int,
         help="Numeric GitLab project ID.",
     )
+    inspect_parser.set_defaults(func=run_inspect_project)
 
-    inspect_parser.set_defaults(
-        func=run_inspect_project,
-    )
+    # GraphQL: current user
     graphql_parser = subparsers.add_parser(
         "graphql-whoami",
         help="Test GitLab GraphQL authentication.",
     )
+    graphql_parser.set_defaults(func=run_graphql_whoami)
 
-    graphql_parser.set_defaults(
-        func=run_graphql_whoami,
-    )
-
+    # Real project relationship graph
     real_parser = subparsers.add_parser(
         "real-graph",
         help="Create a GraphML graph from a real GitLab project.",
     )
-
     real_parser.add_argument(
         "project_id",
         type=int,
         help="Numeric GitLab project ID.",
     )
-
     real_parser.add_argument(
         "--output",
         type=Path,
         default=Path("real-project.graphml"),
         help="GraphML output file.",
     )
-
     real_parser.add_argument(
         "--max-commits",
         type=int,
@@ -418,46 +405,47 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="1..30",
         help="Number of commits to display (default: 10).",
     )
-
+    real_parser.add_argument(
+        "--yed-style",
+        action="store_true",
+        help="Embed yEd colors, labels, shapes, and positions.",
+    )
     real_parser.set_defaults(func=run_real_graph)
 
-
+    # Real project weekly timeline
     timeline_real_parser = subparsers.add_parser(
         "real-timeline",
         help="Generate a weekly timeline from real GitLab data.",
     )
-
     timeline_real_parser.add_argument(
         "project_id",
         type=int,
         help="Numeric GitLab project ID.",
     )
-
     timeline_real_parser.add_argument(
         "--start-date",
         type=date.fromisoformat,
         required=True,
         help="Course start date in YYYY-MM-DD format.",
     )
-
     timeline_real_parser.add_argument(
         "--end-date",
         type=date.fromisoformat,
         default=None,
         help="Optional course end date in YYYY-MM-DD format.",
     )
-
     timeline_real_parser.add_argument(
         "--output",
         type=Path,
         default=Path("real-timeline.graphml"),
         help="Output GraphML filename.",
     )
-
-    timeline_real_parser.set_defaults(
-        func=run_real_timeline,
+    timeline_real_parser.add_argument(
+        "--yed-style",
+        action="store_true",
+        help="Embed yEd colors, labels, shapes, and positions.",
     )
-
+    timeline_real_parser.set_defaults(func=run_real_timeline)
 
     return parser
 
