@@ -1,131 +1,82 @@
 # GitLab Project Visualizer
 
-A Python command-line application for visualizing student software project activity retrieved from GitLab.
+A Python command-line application for transforming GitLab project activity into graphs that help instructors understand student software project development.
 
-The goal of the project is to transform GitLab development data into clear, graph-based visualizations that help instructors understand and monitor student project progress.
+The project emphasizes **clear visualization of relationships and activity over time**, not automatic grading. Graphs are built with NetworkX, exported as GraphML, and explored in **yEd Graph Editor**.
 
-The application focuses on visualizing relationships and activity over time rather than automatically evaluating or grading students.
+## Features
 
-## Current Architecture
+- Read-only GitLab REST API access to the authenticated user, projects, project members, and repository commits.
+- GitLab GraphQL client for authenticated queries and future exploration of additional relationships.
+- Pagination and basic handling of missing authentication, HTTP errors, and unexpected responses.
+- A **relationship graph** linking a project, its GitLab members, commits, and recorded Git author identities.
+- A **weekly timeline graph** with commit counts, dates, and explicitly represented inactive weeks.
+- Reusable **yEd Properties Mapper presets** (`.cnfx`) for relationship and timeline graphs.
+- Optional **automatically styled GraphML** with built-in labels, colors, shapes, arrows, and initial node positions.
+- Automated unit and integration tests using simulated GitLab responses.
 
-The application is divided into several components:
+## Architecture
 
-- `models.py` defines the internal data models using Python dataclasses.
-- `gitlab_client.py` implements GitLab REST and GraphQL API communication.
-- `analysis.py` performs activity analysis and builds weekly timeline graphs.
-- `graph_builder.py` creates NetworkX relationship graphs and exports GraphML files.
-- `cli.py` provides the command-line interface.
-- `sample_data.py` contains demonstration data for testing graph generation.
-
-The main data flow is:
+| Module | Responsibility |
+| --- | --- |
+| `models.py` | In-memory dataclasses for projects, GitLab users, and commits |
+| `gitlab_client.py` | REST and GraphQL communication |
+| `analysis.py` | Weekly activity processing and timeline graph construction |
+| `graph_builder.py` | Relationship graph construction and regular GraphML export |
+| `yed_export.py` | GraphML export with embedded yEd graphics |
+| `cli.py` | Command-line interface |
+| `sample_data.py` | Synthetic development and demonstration data |
 
 ```text
-GitLab REST / GraphQL API
-          |
-          v
-    Python data models
-          |
-          v
- Data transformation
-          |
-          v
-    NetworkX graphs
-          |
-          v
-     GraphML export
-          |
-          v
-   yEd Graph Editor
+GitLab REST / GraphQL
+        |
+        v
+ Python dataclasses (in memory)
+        |
+        v
+ Analysis / NetworkX graphs
+        |
+        +----> Plain GraphML ----> yEd + optional .cnfx presets
+        |
+        +----> Styled GraphML ---> yEd (visual styling embedded)
 ```
 
-The application currently supports two main graph representations:
+No database is required.
 
-1. **Relationship graphs** containing projects, GitLab members, commits, recorded Git authors, and their relationships.
-2. **Weekly timeline graphs** showing project activity over consecutive weeks, including periods without recorded commits.
-
-Data is processed in memory without requiring a database.
-
-## Requirements
+## Requirements and installation
 
 - Python 3.14
-- Git
 - Network access to an authorized GitLab instance
-- A GitLab personal access token with appropriate read permissions
-- yEd Graph Editor for viewing exported GraphML files
+- A GitLab personal access token with suitable read permissions, such as `read_api`
+- yEd Graph Editor to inspect and arrange graphs
 
-The main Python libraries used are:
-
-- `requests` for HTTP communication with GitLab.
-- `networkx` for graph construction and GraphML export.
-- `matplotlib` for visualization-related functionality and experimentation.
-- `pytest` for automated testing.
-
-## Installation
-
-Clone the repository and navigate to the project directory.
-
-Create a Python 3.14 virtual environment:
+In Windows PowerShell, from the project directory:
 
 ```powershell
 py -3.14 -m venv .venv
-```
-
-Activate the virtual environment in Windows PowerShell:
-
-```powershell
 .\.venv\Scripts\Activate.ps1
-```
-
-Install the project and its development dependencies:
-
-```powershell
 pip install -e ".[dev]"
 ```
 
-Verify the installation:
+Check the installation:
 
 ```powershell
 gitlab-visualizer --version
-```
-
-Display the available commands:
-
-```powershell
 gitlab-visualizer --help
+pytest -q
 ```
 
-## GitLab API Integration
+The project uses `requests` for GitLab HTTP requests, `networkx` for graphs, and `pytest` for tests. Python's standard-library XML tools are used to embed yEd styling; no extra package is required for that feature.
 
-The application supports read-only communication with GitLab using both the REST API and GraphQL API.
+## GitLab configuration
 
-### Implemented Features
-
-- Authentication using a GitLab personal access token.
-- Retrieval of authenticated GitLab user information.
-- Retrieval of projects associated with the authenticated account.
-- Retrieval of individual project information.
-- Retrieval of project members, including inherited memberships.
-- Retrieval of repository commits and their metadata.
-- Pagination for project, member, and commit retrieval.
-- Basic handling of authentication, HTTP, and API response errors.
-- Execution of authenticated GraphQL queries.
-- Automated tests using simulated API responses.
-
-REST is currently used for retrieving project, member, and commit data.
-
-GraphQL is implemented as a separate client with a reusable query execution method and an authenticated user query. Further GraphQL queries can be added when useful for retrieving project relationships.
-
-### GitLab Configuration
-
-Set the GitLab server URL and personal access token using environment variables.
-
-For the University of Szeged's GitLab instance, use the following commands in Windows PowerShell:
+Set the base URL of the GitLab server, **not an individual project URL**:
 
 ```powershell
 $env:GITLAB_URL = "https://git-okt.sed.inf.szte.hu"
 ```
 
-Enter the personal access token securely:
+Enter your existing token without displaying it:
 
 ```powershell
 $secureToken = Read-Host "Enter GitLab token" -AsSecureString
@@ -133,251 +84,147 @@ $env:GITLAB_TOKEN = [System.Net.NetworkCredential]::new("", $secureToken).Passwo
 Remove-Variable secureToken
 ```
 
-Check whether the token is available without displaying it:
+Check that it is set:
 
 ```powershell
 -not [string]::IsNullOrWhiteSpace($env:GITLAB_TOKEN)
 ```
 
-The expected result is `True`.
+These environment variables are set for the current PowerShell session. **Never place a personal access token in source code or commit it to GitHub.** Only access and process project information you are authorized to use.
 
-Use a token with the minimum permissions necessary, such as `read_api`, where supported.
+## CLI commands
 
-Environment variables set this way are temporary and normally need to be configured again when opening a new PowerShell session.
+| Command | Purpose |
+| --- | --- |
+| `gitlab-visualizer whoami` | Test REST authentication |
+| `gitlab-visualizer graphql-whoami` | Test GraphQL authentication |
+| `gitlab-visualizer projects` | List projects where the account is a member |
+| `gitlab-visualizer inspect-project 123` | Inspect members and commits for project `123` |
+| `gitlab-visualizer demo-graph` | Generate a sample relationship graph |
+| `gitlab-visualizer demo-timeline` | Generate a sample weekly timeline |
+| `gitlab-visualizer real-graph 123` | Generate a relationship graph from real GitLab data |
+| `gitlab-visualizer real-timeline 123 --start-date 2026-10-01 --end-date 2026-12-06` | Generate a weekly activity timeline |
 
-**Never commit access tokens or private student data to the repository.**
+Replace `123` with the numeric ID of an accessible project; adjust dates to the relevant course period.
 
-## Command-Line Interface
-
-### Test REST Authentication
-
-```powershell
-gitlab-visualizer whoami
-```
-
-Displays information about the authenticated GitLab user.
-
-### Test GraphQL Authentication
-
-```powershell
-gitlab-visualizer graphql-whoami
-```
-
-Retrieves authenticated user information through the GraphQL API.
-
-### List Projects
+### Relationship graph
 
 ```powershell
-gitlab-visualizer projects
+gitlab-visualizer real-graph 123 --max-commits 15 --output relationship.graphml
 ```
 
-Lists projects where the authenticated GitLab account has membership.
+The graph includes project, GitLab member, commit, and **unverified Git author** nodes, plus their relationships. The number of displayed commits defaults to 10 and can be set from 1 to 30. The current commits API request uses the repository's default branch.
 
-### Inspect a Project
+Git commit author names and email addresses do **not** establish a verified GitLab account identity. Recorded author signatures remain separate from GitLab members, who may include instructors or other users.
+
+### Weekly timeline
 
 ```powershell
-gitlab-visualizer inspect-project 123
+gitlab-visualizer real-timeline 123 --start-date 2026-10-01 --end-date 2026-12-06 --output timeline.graphml
 ```
 
-Retrieves the members and commits of a selected project.
+Weeks are consecutive seven-day periods relative to `--start-date`. Commit counts use `authored_date` normalized to UTC. Weeks with no recorded commits are included, and dates and counts are stored as node attributes. If `--end-date` is omitted, the timeline ends in the week of the latest qualifying commit (or the first week if there are none).
 
-Replace `123` with an actual numeric GitLab project ID.
+## yEd visualization options
 
-### Generate a Demonstration Relationship Graph
+There are **three ways** to view the same underlying graph.
 
-```powershell
-gitlab-visualizer demo-graph
-```
+| Approach | How to use it | Manual setup |
+| --- | --- | --- |
+| Plain GraphML | Generate without `--yed-style`, then open in yEd | Labels, colors, and layout may need configuration |
+| Reusable `.cnfx` preset | Open plain GraphML and apply a Properties Mapper configuration | Import/apply mappings, then run a layout |
+| Automatically styled GraphML | Generate with `--yed-style` and open in yEd | Colors, labels, and initial positions are embedded; layout refinement is optional |
 
-Creates a GraphML relationship graph using sample development data.
-
-### Generate a Demonstration Timeline
-
-```powershell
-gitlab-visualizer demo-timeline
-```
-
-Creates a weekly activity timeline using sample development data.
-
-### Generate a Real GitLab Relationship Graph
-
-```powershell
-gitlab-visualizer real-graph 123
-```
-
-Retrieves data from an accessible GitLab project and generates a relationship graph.
-
-The command uses the latest commits returned by the API, displaying up to 10 commits by default.
-
-Customize the number of displayed commits and the output filename:
-
-```powershell
-gitlab-visualizer real-graph 123 --max-commits 15 --output project.graphml
-```
-
-The maximum number of displayed commits is currently limited to 30.
-
-The relationship graph includes:
-
-- A project node.
-- GitLab project member nodes.
-- Commit nodes.
-- Recorded Git author nodes.
-- Project membership relationships.
-- Commit-to-project relationships.
-- Recorded authorship relationships.
-
-Recorded Git authors are represented separately from GitLab member accounts.
-
-Commit author names and email addresses do not necessarily establish the identity of a GitLab user. Therefore, Git author nodes are labeled as unverified, and the application does not automatically associate commits with project members.
-
-Graph labels are shortened where necessary to improve readability.
-
-### Generate a Real GitLab Weekly Timeline
-
-```powershell
-gitlab-visualizer real-timeline 123 --start-date 2026-10-01 --end-date 2026-11-22
-```
-
-Replace `123` with a real project ID and adjust the dates to the relevant course period.
-
-The timeline graph:
-
-- Divides the course period into consecutive seven-day weeks.
-- Uses commit authored dates normalized to UTC.
-- Counts commits within each weekly period.
-- Includes weeks with zero recorded commits.
-- Connects consecutive weeks chronologically.
-- Stores week numbers, date ranges, and commit counts as graph attributes.
-
-The start date determines the beginning of Week 1. Weeks do not necessarily follow calendar Monday-to-Sunday boundaries.
-
-If the end date is omitted, the timeline ends during the week containing the latest qualifying commit, or during the first week if no qualifying commits exist.
-
-The default output file is:
+### Preset files
 
 ```text
-real-timeline.graphml
+presets/yed/
+  relationship-nodes.cnfx
+  relationship-edges.cnfx
+  timeline-nodes.cnfx
 ```
 
-A custom filename can be specified:
+For **plain relationship GraphML**:
+
+1. Open the `.graphml` file in yEd Graph Editor.
+2. Open **Edit → Properties Mapper**.
+3. Import and apply `relationship-nodes.cnfx`, then `relationship-edges.cnfx` if edge labels are useful.
+4. Try **Layout → Hierarchical**, with a left-to-right orientation and sufficient spacing.
+
+For **plain timeline GraphML**, import and apply `timeline-nodes.cnfx`, then try a left-to-right **Hierarchical** layout. Timeline edges generally do not need visible `next_week` labels.
+
+The `.cnfx` presets define **property mappings**; they do not automatically execute yEd layout algorithms or save positions for every graph.
+
+### Automatic GraphML styling
+
+Generate a styled relationship graph:
 
 ```powershell
-gitlab-visualizer real-timeline 123 --start-date 2026-10-01 --end-date 2026-11-22 --output timeline.graphml
+gitlab-visualizer real-graph 123 --max-commits 15 --yed-style --output relationship-styled.graphml
 ```
 
-## Graph Visualization with yEd
+Generate a styled timeline:
 
-Graphs are constructed using NetworkX and exported in GraphML format.
+```powershell
+gitlab-visualizer real-timeline 123 --start-date 2026-10-01 --end-date 2026-12-06 --yed-style --output timeline-styled.graphml
+```
 
-The generated files can be opened in yEd Graph Editor.
+The styled exporter embeds labels, colored shapes, directional arrows, and initial node positions using yEd's GraphML graphics extensions. It also retains the original graph attributes. For large graphs, run **Layout → Hierarchical** in yEd to improve edge routing and spacing; embedded initial positions are not a full automatic layout algorithm.
 
-To inspect a graph:
+### Visual conventions
 
-1. Open yEd Graph Editor.
-2. Open the generated `.graphml` file.
-3. If node labels are not visible, use **Edit > Properties Mapper**.
-4. Map the `label` attribute to the displayed node label.
-5. Optionally map the `relationship` attribute to edge labels.
-6. Apply **Layout > Hierarchical** to organize the nodes.
+| Node type | Default color |
+| --- | --- |
+| Project | Light blue `#BBD7F0` |
+| GitLab member | Light green `#C5E8D5` |
+| Recorded Git author (unverified) | Light amber `#F7DEAD` |
+| Commit | Light gray `#E5E7EB` |
+| Active week (one or more commits) | Light green `#C5E8D5` |
+| Inactive week (zero commits) | Light amber `#F7DEAD` |
 
-For timeline graphs, a left-to-right hierarchical layout is recommended to represent chronological progression.
+Colors describe entity categories or **recorded Git activity only**. They are not scores or judgments about student performance.
 
-The relationship graph and timeline graph are intended to provide complementary views of the same project.
+## Testing and preliminary visualization evaluation
 
-## Implementation Notes and Limitations
-
-### GitLab Data
-
-The application currently retrieves repository commits from the project's default branch.
-
-Commits that exist only on other branches might not be included.
-
-The REST client uses pagination to retrieve multiple response pages, with a configured safety limit to prevent uncontrolled requests.
-
-### Author Identification
-
-Git commit author information is not automatically considered proof of GitLab account identity.
-
-Recorded Git author signatures are grouped using their name and email information, but the resulting author nodes remain unverified.
-
-Project members may also include instructors or other users who are not students.
-
-### Activity Interpretation
-
-The weekly timeline describes recorded Git commit activity.
-
-A week without commits does not necessarily mean that no work took place. Students may have been planning, reviewing code, working locally, or contributing through other activities.
-
-Similarly, commit counts should not be interpreted as direct measures of effort, code quality, or individual performance.
-
-The application is intended to **support instructors in understanding project development, not to automate student grading**.
-
-## Testing
-
-The project includes automated unit and integration tests using `pytest`.
-
-Run all tests:
+Run all automated tests:
 
 ```powershell
 pytest -q
 ```
 
-Run tests with detailed output:
+The test suite includes model, API, pagination, graph construction, GraphML round-trip, styled-export, and visualization-consistency tests. Simulated HTTP responses allow tests to run without a live university GitLab connection.
+
+The visualization-consistency tests compare plain and styled GraphML to check that node and edge relationships and original attributes are preserved. Visual readability was also explored manually in yEd by comparing plain, preset-styled, and automatically styled graphs using the same underlying project data and comparable hierarchical layouts.
+
+This is a preliminary developer evaluation, **not** a formal instructor usability study. Further feedback can guide layout and label improvements.
+
+## Interpretation and limitations
+
+- The current commit retrieval uses the **default branch**. Commits only on other branches may be omitted.
+- Recorded Git author signatures are **unverified** and are not automatically linked to GitLab accounts.
+- Project membership does not necessarily mean a person is a student.
+- A week with zero commits does not imply zero work: planning, review, local development, and activity on other branches may not appear.
+- Commit counts do not directly measure effort, quality, or individual performance.
+- The current GraphQL client supports authenticated queries, but REST supplies the main project/member/commit data used for graph construction.
+
+The graphs are intended to **support instructor interpretation, not automate assessment**.
+
+## Privacy and version control
+
+Generated GraphML files can contain names, project details, commit titles, and other private information. Analyze only authorized projects, and do not publish or commit real student data. `*.graphml` files should be excluded by `.gitignore`, including files created for manual evaluation.
+
+The `.cnfx` visualization presets contain reusable display mappings and may be committed, provided no private graph content has been included in them. Review staged files before pushing:
 
 ```powershell
-pytest -v
+git diff --cached --name-only
 ```
 
-The test suite covers:
+## Development status
 
-- Python data models.
-- GitLab REST and GraphQL communication.
-- API authentication and response handling.
-- Pagination.
-- Project and commit retrieval.
-- Relationship graph construction.
-- Git author identity separation.
-- Weekly timeline generation.
-- Inactive weeks and date validation.
-- GraphML export and re-import.
-- Integration of simulated GitLab responses with graph generation.
+- **Weeks 1–2:** Scope, requirements, and related work.
+- **Weeks 3–4:** Python project structure, dataclasses, initial NetworkX graphs, and CLI.
+- **Weeks 5–6:** GitLab REST/GraphQL communication, pagination, and API tests.
+- **Weeks 7–8:** Real relationship and timeline graphs, unverified Git author representation, and GraphML integration tests.
+- **Weeks 9–10:** Reusable yEd Properties Mapper presets, automatic yEd GraphML styling, and preliminary readability and consistency evaluation.
 
-Tests use simulated GitLab HTTP responses and do not require continuous access to the university server.
-
-Integration tests verify the process from API responses through internal Python models and NetworkX graphs to exported GraphML files.
-
-## Data Privacy
-
-Generated GraphML files may contain project names, commit metadata, Git author names, and other information related to student projects.
-
-Only retrieve and analyze project information for which access and processing are authorized.
-
-Do not commit or publicly share:
-
-- GitLab personal access tokens.
-- Private student information.
-- Generated GraphML files containing real project data.
-- Other confidential university project information.
-
-Generated `.graphml` files are excluded from version control through `.gitignore`.
-
-## Current Development Status
-
-The following milestones have been completed:
-
-- **Weeks 1–2:** Requirements analysis, preliminary research, and scope definition.
-- **Weeks 3–4:** Python project structure, internal data models, initial NetworkX graphs, and CLI development.
-- **Weeks 5–6:** GitLab REST and GraphQL integration, authentication, project and commit retrieval, pagination, and automated tests.
-- **Weeks 7–8:** Real GitLab relationship graphs, recorded Git author identities, weekly activity timelines, improved graph readability, and GraphML integration tests.
-
-### Planned Next Steps
-
-The next development phase will focus on:
-
-- Computing useful project activity summaries.
-- Examining weekly contribution patterns and inactivity periods.
-- Improving the visual presentation of project progress.
-- Evaluating how the generated graphs can support instructor understanding of student project development.
-
-The primary objective remains the generation of clear, understandable visualizations rather than automated student assessment.
+Further development will refine layouts, visualization usability, and evaluation while keeping graph interpretation central to the thesis.
