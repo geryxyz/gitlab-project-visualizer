@@ -1,4 +1,3 @@
-
 from datetime import date, datetime, timezone
 
 import pytest
@@ -61,45 +60,57 @@ def test_real_timeline_includes_inactive_weeks():
         course_end=date(2026, 10, 21),
     )
 
-    assert graph.number_of_nodes() == 4
-    assert graph.number_of_edges() == 3
+    # 1 project + 3 weeks + 2 commit nodes
+    assert graph.number_of_nodes() == 6
 
-    assert graph.nodes["week:100:1"][
-        "commit_count"
-    ] == 1
-
-    assert graph.nodes["week:100:2"][
-        "commit_count"
-    ] == 0
-
-    assert graph.nodes["week:100:3"][
-        "commit_count"
-    ] == 1
-
-    assert graph.has_edge(
-        "week:100:1", "week:100:2"
-    )
-
-    assert graph.has_edge(
-        "week:100:2", "week:100:3"
-    )
+    # project->week1, week1->week2, week2->week3,
+    # week1->commit1, week3->commit2
+    assert graph.number_of_edges() == 5
 
     assert graph.nodes["project:100"][
         "timeline_category"
     ] == "project"
 
     assert graph.nodes["week:100:1"][
+        "commit_count"
+    ] == 1
+    assert graph.nodes["week:100:1"][
         "timeline_category"
     ] == "active_week"
 
+    assert graph.nodes["week:100:2"][
+        "commit_count"
+    ] == 0
     assert graph.nodes["week:100:2"][
         "timeline_category"
     ] == "inactive_week"
 
     assert graph.nodes["week:100:3"][
+        "commit_count"
+    ] == 1
+    assert graph.nodes["week:100:3"][
         "timeline_category"
     ] == "active_week"
 
+    assert graph.has_edge(
+        "week:100:1", "week:100:2"
+    )
+    assert graph.has_edge(
+        "week:100:2", "week:100:3"
+    )
+
+    assert graph.has_edge(
+        "week:100:1",
+        "timeline-commit:abc123",
+    )
+    assert graph.has_edge(
+        "week:100:3",
+        "timeline-commit:def456",
+    )
+
+    assert graph.nodes[
+        "timeline-commit:abc123"
+    ]["entity_type"] == "timeline_commit"
 
 
 def test_real_timeline_excludes_older_commits():
@@ -133,6 +144,9 @@ def test_real_timeline_excludes_older_commits():
         "commit_count"
     ] == 1
 
+    assert "timeline-commit:new456" in graph
+    assert "timeline-commit:old123" not in graph
+
 
 def test_real_timeline_rejects_invalid_dates():
     project = make_project()
@@ -160,7 +174,13 @@ def test_real_timeline_with_no_commits():
     assert graph.nodes["week:100:1"][
         "commit_count"
     ] == 0
-
     assert graph.nodes["week:100:2"][
         "commit_count"
     ] == 0
+
+    assert graph.nodes["week:100:1"][
+        "timeline_category"
+    ] == "inactive_week"
+    assert graph.nodes["week:100:2"][
+        "timeline_category"
+    ] == "inactive_week"

@@ -30,18 +30,52 @@ def _positions(
     """Provide initial positions that yEd can refine."""
 
     if graph.graph.get("graph_kind") == "weekly_timeline":
-        ordered = sorted(
-            graph.nodes,
-            key=lambda node: (
-                0 if graph.nodes[node].get("entity_type") == "project" else 1,
-                graph.nodes[node].get("week_number", 0),
+        positions: dict[str, tuple[float, float]] = {}
+
+        project_nodes = [
+            n for n, d in graph.nodes(data=True)
+            if d.get("entity_type") == "project"
+        ]
+        week_nodes = sorted(
+            [
+                n for n, d in graph.nodes(data=True)
+                if d.get("entity_type") == "activity_week"
+            ],
+            key=lambda node: graph.nodes[node].get(
+                "week_number", 0
             ),
         )
 
-        return {
-            str(node): (index * 230.0, 40.0)
-            for index, node in enumerate(ordered)
-        }
+        for index, node in enumerate(project_nodes):
+            positions[str(node)] = (0.0, index * 120.0)
+
+        week_x_start = 230.0
+
+        for index, week_node in enumerate(week_nodes):
+            x = week_x_start + index * 230.0
+            y = 40.0
+
+            positions[str(week_node)] = (x, y)
+
+            commit_nodes = sorted(
+                [
+                    target
+                    for _, target, data in graph.out_edges(
+                        week_node, data=True
+                    )
+                    if graph.nodes[target].get(
+                        "entity_type"
+                    ) == "timeline_commit"
+                ]
+            )
+
+            for commit_index, commit_node in enumerate(commit_nodes):
+                positions[str(commit_node)] = (
+                    x,
+                    140.0 + commit_index * 70.0,
+                )
+
+        return positions
 
     members = [
         n for n, d in graph.nodes(data=True)
@@ -128,6 +162,7 @@ def export_yed_graphml(
     )
 
     colors = {
+        "timeline_commit": "#E5E7EB",
         "project": "#BBD7F0",
         "gitlab_member": "#C5E8D5",
         "git_author": "#F7DEAD",

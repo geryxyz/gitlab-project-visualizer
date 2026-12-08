@@ -123,7 +123,7 @@ def test_styled_timeline_graphml(tmp_path):
     )
     graph.add_node(
         "week:100:1",
-        label="Week 1\n3 commits",
+        label="Week 1",
         entity_type="activity_week",
         timeline_category="active_week",
         week_number=1,
@@ -131,15 +131,21 @@ def test_styled_timeline_graphml(tmp_path):
     )
     graph.add_node(
         "week:100:2",
-        label="Week 2\n0 commits",
+        label="Week 2",
         entity_type="activity_week",
         timeline_category="inactive_week",
         week_number=2,
         commit_count=0,
     )
+    graph.add_node(
+        "timeline-commit:abc123",
+        label="abc123",
+        entity_type="timeline_commit",
+    )
 
     graph.add_edge("project:100", "week:100:1")
     graph.add_edge("week:100:1", "week:100:2")
+    graph.add_edge("week:100:1", "timeline-commit:abc123")
 
     output = tmp_path / "styled-timeline.graphml"
 
@@ -150,14 +156,38 @@ def test_styled_timeline_graphml(tmp_path):
     assert node_color(root, "project:100") == "#BBD7F0"
     assert node_color(root, "week:100:1") == "#C5E8D5"
     assert node_color(root, "week:100:2") == "#F7DEAD"
+    assert node_color(root, "timeline-commit:abc123") == "#E5E7EB"
 
     restored = nx.read_graphml(output)
 
     assert restored.nodes["week:100:1"]["commit_count"] == 3
     assert restored.nodes["week:100:2"]["commit_count"] == 0
 
-    # Node order is already chronological in the initial layout.
-    first_x = float(restored.nodes["week:100:1"]["x"])
-    second_x = float(restored.nodes["week:100:2"]["x"])
+    first_geometry = root.find(
+        ".//g:node[@id='week:100:1']/"
+        "g:data/y:ShapeNode/y:Geometry",
+        NS,
+    )
+    second_geometry = root.find(
+        ".//g:node[@id='week:100:2']/"
+        "g:data/y:ShapeNode/y:Geometry",
+        NS,
+    )
+    commit_geometry = root.find(
+        ".//g:node[@id='timeline-commit:abc123']/"
+        "g:data/y:ShapeNode/y:Geometry",
+        NS,
+    )
 
-    assert first_x < second_x
+    assert first_geometry is not None
+    assert second_geometry is not None
+    assert commit_geometry is not None
+
+    assert float(first_geometry.attrib["x"]) < float(
+        second_geometry.attrib["x"]
+    )
+
+    # Commit node should be placed below its week node.
+    assert float(commit_geometry.attrib["y"]) > float(
+        first_geometry.attrib["y"]
+    )

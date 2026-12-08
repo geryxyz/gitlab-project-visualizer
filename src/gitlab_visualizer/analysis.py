@@ -35,7 +35,6 @@ def group_commits_by_week(
 
     return activity
 
-
 def build_real_timeline_graph(
     project: Project,
     commits: list[Commit],
@@ -43,18 +42,21 @@ def build_real_timeline_graph(
     course_end: date | None = None,
 ) -> nx.DiGraph:
     """
-    Build a weekly project activity timeline.
+    Build a weekly project activity graph.
 
-    Weeks are seven-day periods starting at course_start.
-    Counts use commit authored dates normalized to UTC.
-    No student identities are inferred.
+    Each week is represented by a node.
+    Individual commits are connected to the week in which
+    they were authored.
+
+    Weekly counts are preserved as attributes, but the
+    visible graph structure communicates activity density.
     """
     if course_end is not None and course_end < course_start:
         raise ValueError(
             "Course end date cannot be before start date."
         )
 
-    commit_dates = []
+    included_commits: list[tuple[Commit, date]] = []
 
     for commit in commits:
         if commit.project_id != project.id:
@@ -72,7 +74,6 @@ def build_real_timeline_graph(
                 "Commit authored date must include a timezone."
             )
 
-        # Use one consistent timezone for week boundaries.
         commit_day = authored_at.astimezone(
             timezone.utc
         ).date()
@@ -83,43 +84,44 @@ def build_real_timeline_graph(
         if course_end is not None and commit_day > course_end:
             continue
 
-        commit_dates.append(commit_day)
+        included_commits.append((commit, commit_day))
 
-    # If the course end is not specified, end at the
-    # most recent included commit, or at course_start
-    # if there are no qualifying commits.
     last_day = (
         course_end
         if course_end is not None
-        else max(commit_dates, default=course_start)
+        else max(
+            (day for _, day in included_commits),
+            default=course_start,
+        )
     )
 
     week_count = (
         (last_day - course_start).days // 7
     ) + 1
 
-    # Safety limit for our semester-scale visualization.
     if week_count > 60:
         raise ValueError(
             "Timeline exceeds 60 weeks."
         )
 
-    weekly_counts = [0] * week_count
+    weekly_commits: list[list[Commit]] = [
+        [] for _ in range(week_count)
+    ]
 
-    for commit_day in commit_dates:
+    for commit, commit_day in included_commits:
         week_index = (
             (commit_day - course_start).days // 7
         )
-        weekly_counts[week_index] += 1
+
+        weekly_commits[week_index].append(commit)
 
     graph = nx.DiGraph()
 
     graph.graph["date_basis"] = "authored_date_utc"
     graph.graph["scope"] = "default_branch_commits"
     graph.graph["graph_kind"] = "weekly_timeline"
-    
-    project_node = f"project:{project.id}"
 
+    project_node = f"project:{project.id}"
 
     graph.add_node(
         project_node,
@@ -128,10 +130,9 @@ def build_real_timeline_graph(
         timeline_category="project",
     )
 
-
     previous_week_node = None
 
-    for index, count in enumerate(weekly_counts):
+    for index, commits_in_week in enumerate(weekly_commits):
         week_number = index + 1
 
         week_start = course_start + timedelta(
@@ -143,28 +144,27 @@ def build_real_timeline_graph(
             last_day,
         )
 
-        week_node = (
-            f"week:{project.id}:{week_number}"
-        )
+        week_node = f"week:{project.id}:{week_number}"
+
         category = (
             "inactive_week"
-            if count == 0
+            if len(commits_in_week) == 0
             else "active_week"
         )
+
         graph.add_node(
             week_node,
             label=(
                 f"Week {week_number}\n"
                 f"{week_start.isoformat()} to "
-                f"{week_end.isoformat()}\n"
-                f"{count} commits"
+                f"{week_end.isoformat()}"
             ),
             entity_type="activity_week",
+            timeline_category=category,
             week_number=week_number,
             week_start=week_start.isoformat(),
             week_end=week_end.isoformat(),
-            commit_count=count,
-            timeline_category=category,
+            commit_count=len(commits_in_week),
         )
 
         if previous_week_node is None:
@@ -183,5 +183,26 @@ def build_real_timeline_graph(
             )
 
         previous_week_node = week_node
+
+        # Connect every recorded commit to its week.
+        for commit in commits_in_week:
+            commit_node = f"timeline-commit:{commit.id}"
+
+            graph.add_node(
+                commit_node,
+                label=commit.short_id,
+                entity_type="timeline_commit",
+                short_id=commit.short_id,
+                title=commit.title,
+                authored_date=commit.authored_date.isoformat(),
+                author_name=commit.author_name,
+            )
+
+            graph.add_edge(
+                week_node,
+                commit_node,
+                relationship="contains_commit",
+                label="contains_commit",
+            )
 
     return graph

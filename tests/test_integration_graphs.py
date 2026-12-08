@@ -183,26 +183,43 @@ def test_timeline_graphml_integration(
     assert restored.graph["graph_kind"] == "weekly_timeline"
     assert restored.graph["date_basis"] == "authored_date_utc"
 
-    assert restored.nodes["week:100:1"]["commit_count"] == 1
-    assert restored.nodes["week:100:2"]["commit_count"] == 0
-    assert restored.nodes["week:100:3"]["commit_count"] == 1
-
-    assert restored.has_edge(
-        "week:100:1", "week:100:2"
-    )
-
-    assert restored.has_edge(
-        "week:100:2", "week:100:3"
-    )
-
     assert restored.nodes["project:100"][
         "timeline_category"
     ] == "project"
 
+    assert restored.nodes["week:100:1"][
+        "commit_count"
+    ] == 1
+    assert restored.nodes["week:100:2"][
+        "commit_count"
+    ] == 0
+    assert restored.nodes["week:100:3"][
+        "commit_count"
+    ] == 1
+
     assert restored.nodes["week:100:2"][
         "timeline_category"
     ] == "inactive_week"
-
     assert restored.nodes["week:100:3"][
         "timeline_category"
     ] == "active_week"
+
+    assert restored.has_edge(
+        "week:100:1", "week:100:2"
+    )
+    assert restored.has_edge(
+        "week:100:2", "week:100:3"
+    )
+
+    assert restored.has_edge(
+        "week:100:1",
+        "timeline-commit:abc123",
+    )
+    assert restored.has_edge(
+        "week:100:3",
+        "timeline-commit:def456",
+    )
+
+    assert restored.nodes[
+        "timeline-commit:abc123"
+    ]["entity_type"] == "timeline_commit"
